@@ -10,6 +10,7 @@
     <string name="custom_name">Custom Name</string>
     <string name="tags_hint">Tags (comma separated)</string>
     <string name="folder_name">Folder</string>
+    <string name="new_folder">New Folder</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
     <string name="share">Share</string>

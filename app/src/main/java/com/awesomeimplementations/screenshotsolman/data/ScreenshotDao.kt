@@ -6,24 +6,6 @@ import com.awesomeimplementations.screenshotsolman.model.Screenshot
 
 @Dao
 interface ScreenshotDao {
-    @Query("SELECT * FROM screenshots ORDER BY timestamp DESC")
-    fun getAllScreenshots(): LiveData<List<Screenshot>>
-
-    @Query("SELECT * FROM screenshots WHERE id = :id")
-    suspend fun getScreenshotById(id: Long): Screenshot?
-
-    @Query("SELECT * FROM screenshots WHERE folderName = :folderName ORDER BY timestamp DESC")
-    fun getScreenshotsByFolder(folderName: String): LiveData<List<Screenshot>>
-
-    @Query("SELECT DISTINCT folderName FROM screenshots ORDER BY folderName")
-    fun getAllFolders(): LiveData<List<String>>
-
-    @Query("SELECT * FROM screenshots WHERE tags LIKE '%' || :tag || '%' ORDER BY timestamp DESC")
-    fun getScreenshotsByTag(tag: String): LiveData<List<Screenshot>>
-
-    @Query("SELECT * FROM screenshots WHERE customName LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%' ORDER BY timestamp DESC")
-    fun searchScreenshots(query: String): LiveData<List<Screenshot>>
-
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(screenshot: Screenshot): Long
 
@@ -36,6 +18,24 @@ interface ScreenshotDao {
     @Query("DELETE FROM screenshots WHERE id = :id")
     suspend fun deleteById(id: Long)
 
-    @Query("SELECT COUNT(*) FROM screenshots")
-    suspend fun getCount(): Int
+    @Query("SELECT * FROM screenshots ORDER BY timestamp DESC")
+    fun getAllScreenshots(): LiveData<List<Screenshot>>
+
+    @Query("SELECT * FROM screenshots WHERE id = :id")
+    suspend fun getScreenshotById(id: Long): Screenshot?
+
+    @Query("SELECT DISTINCT folderName FROM screenshots ORDER BY folderName ASC")
+    fun getAllFolders(): LiveData<List<String>>
+
+    @Query("SELECT * FROM screenshots WHERE folderName = :folderName ORDER BY timestamp DESC")
+    fun getScreenshotsByFolder(folderName: String): LiveData<List<Screenshot>>
+
+    @Query("SELECT * FROM screenshots WHERE customName LIKE '%' || :query || '%' OR tags LIKE '%' || :query || '%' ORDER BY timestamp DESC")
+    fun searchScreenshots(query: String): LiveData<List<Screenshot>>
+    
+    @Query("SELECT * FROM screenshots WHERE tags LIKE '%\"' || :tag || '\"%' ORDER BY timestamp DESC")
+    fun getScreenshotsByTag(tag: String): LiveData<List<Screenshot>>
+
+    @Query("SELECT tags FROM screenshots")
+    fun getAllTags(): LiveData<List<String>>
 }

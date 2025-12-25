@@ -7,6 +7,7 @@ class ScreenshotRepository(private val screenshotDao: ScreenshotDao) {
     
     val allScreenshots: LiveData<List<Screenshot>> = screenshotDao.getAllScreenshots()
     val allFolders: LiveData<List<String>> = screenshotDao.getAllFolders()
+    val allTags: LiveData<List<String>> = screenshotDao.getAllTags()
 
     suspend fun insert(screenshot: Screenshot): Long {
         return screenshotDao.insert(screenshot)
@@ -38,9 +39,5 @@ class ScreenshotRepository(private val screenshotDao: ScreenshotDao) {
 
     fun searchScreenshots(query: String): LiveData<List<Screenshot>> {
         return screenshotDao.searchScreenshots(query)
-    }
-
-    suspend fun getCount(): Int {
-        return screenshotDao.getCount()
     }
 }

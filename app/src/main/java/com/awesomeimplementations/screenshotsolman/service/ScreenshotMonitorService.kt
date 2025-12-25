@@ -1,13 +1,17 @@
 package com.awesomeimplementations.screenshotsolman.service
 
 import android.app.*
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.database.ContentObserver
+import android.net.Uri
 import android.os.Build
-import android.os.Environment
-import android.os.FileObserver
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.provider.MediaStore
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.awesomeimplementations.screenshotsolman.R
 import com.awesomeimplementations.screenshotsolman.data.AppDatabase
@@ -16,22 +20,25 @@ import com.awesomeimplementations.screenshotsolman.ui.ScreenshotDetailActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
+import java.util.Collections
+import java.util.LinkedList
 
 class ScreenshotMonitorService : Service() {
-    
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(Dispatchers.IO + serviceJob)
-    
-    private var fileObserver: FileObserver? = null
+
+    private lateinit var contentObserver: ContentObserver
     private lateinit var database: AppDatabase
-    
+    private val recentUris = Collections.synchronizedList(LinkedList<Uri>())
+
     companion object {
         private const val NOTIFICATION_ID = 1
         private const val CHANNEL_ID = "screenshot_monitor_channel"
         private const val ACTION_NOTIFICATION_ID = 2
         private const val ACTION_CHANNEL_ID = "screenshot_action_channel"
+        private const val URI_CACHE_MAX_SIZE = 10
     }
 
     override fun onCreate() {
@@ -82,55 +89,93 @@ class ScreenshotMonitorService : Service() {
     }
 
     private fun startMonitoring() {
-        val screenshotDirs = listOf(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES).absolutePath + "/Screenshots",
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM).absolutePath + "/Screenshots"
-        )
-
-        screenshotDirs.forEach { path ->
-            val dir = File(path)
-            if (dir.exists()) {
-                observeDirectory(dir)
+        contentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean, uri: Uri?) {
+                uri ?: return
+                if (recentUris.contains(uri)) return
+                
+                recentUris.add(uri)
+                if (recentUris.size > URI_CACHE_MAX_SIZE) {
+                    recentUris.removeAt(0)
+                }
+                queryAndProcess(uri)
             }
         }
+
+        contentResolver.registerContentObserver(
+            MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+            true,
+            contentObserver
+        )
     }
 
-    private fun observeDirectory(directory: File) {
-        fileObserver = object : FileObserver(directory, CREATE) {
-            override fun onEvent(event: Int, path: String?) {
-                if (event == CREATE && path != null && 
-                    (path.endsWith(".png", ignoreCase = true) || 
-                     path.endsWith(".jpg", ignoreCase = true) ||
-                     path.endsWith(".jpeg", ignoreCase = true))) {
-                    
-                    val file = File(directory, path)
-                    if (file.exists()) {
-                        handleNewScreenshot(file)
+    private fun queryAndProcess(uri: Uri) {
+        serviceScope.launch {
+            delay(500) // Delay to ensure MediaStore is fully updated
+            val projection = arrayOf(MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.RELATIVE_PATH)
+            contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
+                    val relativePath = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH))
+                    if (displayName.contains("screenshot", ignoreCase = true) || relativePath.contains("Screenshots", ignoreCase = true)) {
+                        handleNewScreenshot(uri)
                     }
                 }
             }
         }
-        fileObserver?.startWatching()
     }
 
-    private fun handleNewScreenshot(file: File) {
+    private fun handleNewScreenshot(uri: Uri) {
         serviceScope.launch {
             try {
-                val options = BitmapFactory.Options().apply {
-                    inJustDecodeBounds = true
+                var width = 0
+                var size = 0L
+                var attempts = 0
+                val maxAttempts = 25 // 5-second timeout
+
+                do {
+                    contentResolver.query(uri, arrayOf(MediaStore.Images.Media.WIDTH, MediaStore.Images.Media.SIZE), null, null, null)?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            width = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.WIDTH))
+                            size = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.SIZE))
+                        }
+                    }
+                    if (width > 0 && size > 0) break
+                    delay(200)
+                    attempts++
+                } while (attempts < maxAttempts)
+
+                if (width == 0 || size == 0L) {
+                    Log.e("ScreenshotMonitorService", "Could not get valid metadata for $uri after timeout.")
+                    return@launch
                 }
-                BitmapFactory.decodeFile(file.absolutePath, options)
 
-                val screenshot = Screenshot(
-                    originalPath = file.absolutePath,
-                    currentPath = file.absolutePath,
-                    fileSize = file.length(),
-                    width = options.outWidth,
-                    height = options.outHeight
-                )
+                contentResolver.query(uri, arrayOf(
+                    MediaStore.Images.Media._ID,
+                    MediaStore.Images.Media.DISPLAY_NAME,
+                    MediaStore.Images.Media.DATE_ADDED,
+                    MediaStore.Images.Media.HEIGHT
+                ), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID))
+                        val displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
+                        val height = cursor.getInt(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.HEIGHT))
+                        val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)) * 1000
+                        val contentUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
 
-                val id = database.screenshotDao().insert(screenshot)
-                showScreenshotNotification(id, file.name)
+                        val screenshot = Screenshot(
+                            uriString = contentUri.toString(),
+                            fileSize = size,
+                            width = width,
+                            height = height,
+                            timestamp = timestamp,
+                            customName = displayName
+                        )
+
+                        val dbId = database.screenshotDao().insert(screenshot)
+                        showScreenshotNotification(dbId, displayName)
+                    }
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             }
@@ -165,7 +210,7 @@ class ScreenshotMonitorService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
-        fileObserver?.stopWatching()
+        contentResolver.unregisterContentObserver(contentObserver)
         serviceJob.cancel()
     }
 }

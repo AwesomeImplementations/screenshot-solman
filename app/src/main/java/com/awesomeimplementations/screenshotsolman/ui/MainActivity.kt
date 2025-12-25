@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.awesomeimplementations.screenshotsolman.R
+import com.awesomeimplementations.screenshotsolman.model.Screenshot
 import com.awesomeimplementations.screenshotsolman.service.ScreenshotMonitorService
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
@@ -31,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var emptyStateTextView: TextView
     private lateinit var searchEditText: TextInputEditText
     private lateinit var folderChipGroup: ChipGroup
+    private lateinit var tagChipGroup: ChipGroup
     private lateinit var fab: FloatingActionButton
 
     private val requestPermissionLauncher = registerForActivityResult(
@@ -60,12 +62,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        viewModel = ViewModelProvider(this)[ScreenshotViewModel::class.java]
+        viewModel = ViewModelProvider(this).get(ScreenshotViewModel::class.java)
 
         initializeViews()
         setupRecyclerView()
         setupSearch()
         setupFolderFilter()
+        setupTagFilter()
         observeData()
         checkPermissions()
 
@@ -79,6 +82,7 @@ class MainActivity : AppCompatActivity() {
         emptyStateTextView = findViewById(R.id.emptyStateTextView)
         searchEditText = findViewById(R.id.searchEditText)
         folderChipGroup = findViewById(R.id.folderChipGroup)
+        tagChipGroup = findViewById(R.id.tagChipGroup)
         fab = findViewById(R.id.fab)
     }
 
@@ -145,6 +149,24 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun setupTagFilter() {
+        viewModel.allTags.observe(this) { tags ->
+            tagChipGroup.removeAllViews()
+            tags.forEach { tag ->
+                val chip = Chip(this).apply {
+                    text = tag
+                    isCheckable = true
+                    setOnClickListener {
+                        viewModel.getScreenshotsByTag(tag).observe(this@MainActivity) { screenshots ->
+                            updateScreenshots(screenshots)
+                        }
+                    }
+                }
+                tagChipGroup.addView(chip)
+            }
+        }
+    }
+
     private fun observeData() {
         observeAllScreenshots()
     }
@@ -155,7 +177,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateScreenshots(screenshots: List<com.awesomeimplementations.screenshotsolman.model.Screenshot>) {
+    private fun updateScreenshots(screenshots: List<Screenshot>) {
         adapter.submitList(screenshots)
         
         if (screenshots.isEmpty()) {

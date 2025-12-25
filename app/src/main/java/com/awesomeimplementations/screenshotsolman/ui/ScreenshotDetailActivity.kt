@@ -6,11 +6,11 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import com.awesomeimplementations.screenshotsolman.R
@@ -22,7 +22,6 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -34,6 +33,7 @@ class ScreenshotDetailActivity : AppCompatActivity() {
     private lateinit var tagsEditText: TextInputEditText
     private lateinit var tagsChipGroup: ChipGroup
     private lateinit var folderAutoComplete: AutoCompleteTextView
+    private lateinit var newFolderButton: MaterialButton
     private lateinit var infoTextView: TextView
     private lateinit var saveButton: MaterialButton
     private lateinit var deleteButton: MaterialButton
@@ -41,23 +41,25 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private var currentScreenshot: Screenshot? = null
     private var screenshotId: Long = -1
+    private var imageUri: Uri? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_screenshot_detail)
 
-        viewModel = ViewModelProvider(this)[ScreenshotViewModel::class.java]
+        viewModel = ViewModelProvider(this, ViewModelProvider.AndroidViewModelFactory.getInstance(application))[ScreenshotViewModel::class.java]
 
         initializeViews()
         setupToolbar()
-        
+
         screenshotId = intent.getLongExtra("screenshot_id", -1)
         val imageUriString = intent.getStringExtra("image_uri")
 
         if (screenshotId != -1L) {
             loadScreenshot()
         } else if (imageUriString != null) {
-            handleNewImage(Uri.parse(imageUriString))
+            imageUri = Uri.parse(imageUriString)
+            handleNewImage(imageUri!!)
         }
 
         setupButtons()
@@ -71,6 +73,7 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         tagsEditText = findViewById(R.id.tagsEditText)
         tagsChipGroup = findViewById(R.id.tagsChipGroup)
         folderAutoComplete = findViewById(R.id.folderAutoComplete)
+        newFolderButton = findViewById(R.id.newFolderButton)
         infoTextView = findViewById(R.id.infoTextView)
         saveButton = findViewById(R.id.saveButton)
         deleteButton = findViewById(R.id.deleteButton)
@@ -90,41 +93,43 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
             screenshot?.let {
                 currentScreenshot = it
+                imageUri = Uri.parse(it.uriString)
                 displayScreenshot(it)
             } ?: run {
-                Toast.makeText(this@ScreenshotDetailActivity, 
-                    R.string.error_loading_screenshot, Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@ScreenshotDetailActivity,
+                    R.string.error_loading_screenshot, Toast.LENGTH_SHORT
+                ).show()
                 finish()
             }
         }
     }
 
     private fun displayScreenshot(screenshot: Screenshot) {
-        val file = File(screenshot.currentPath)
-        if (file.exists()) {
-            Glide.with(this)
-                .load(file)
-                .into(screenshotImageView)
-        }
+        val uri = Uri.parse(screenshot.uriString)
+        Glide.with(this)
+            .load(uri)
+            .into(screenshotImageView)
 
         nameEditText.setText(screenshot.customName ?: "")
-        folderAutoComplete.setText(screenshot.folderName, false)
-        
+        folderAutoComplete.setText(screenshot.folderName)
+
         // Display tags
         updateTagsDisplay(screenshot.tags)
-        
+        tagsEditText.setText(screenshot.tags.joinToString(", "))
+
         // Display info
         val dateFormat = SimpleDateFormat("MMM dd, yyyy HH:mm:ss", Locale.getDefault())
         val sizeInKB = screenshot.fileSize / 1024
         val sizeInMB = sizeInKB / 1024
         val sizeStr = if (sizeInMB > 0) "${sizeInMB}MB" else "${sizeInKB}KB"
-        
+
         val info = """
             ${getString(R.string.file_size, sizeStr)}
             ${getString(R.string.dimensions, screenshot.width, screenshot.height)}
             ${getString(R.string.created, dateFormat.format(Date(screenshot.timestamp)))}
         """.trimIndent()
-        
+
         infoTextView.text = info
     }
 
@@ -132,9 +137,9 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         Glide.with(this)
             .load(uri)
             .into(screenshotImageView)
-        
+
         // Set default folder
-        folderAutoComplete.setText(getString(R.string.uncategorized), false)
+        folderAutoComplete.setText(getString(R.string.uncategorized))
     }
 
     private fun setupButtons() {
@@ -149,14 +154,15 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         shareButton.setOnClickListener {
             shareScreenshot()
         }
+
+        newFolderButton.setOnClickListener {
+            showNewFolderDialog()
+        }
     }
 
     private fun setupFolderAutoComplete() {
         viewModel.allFolders.observe(this) { folders ->
-            val folderList = mutableListOf(getString(R.string.uncategorized))
-            folderList.addAll(folders)
-            
-            val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, folderList)
+            val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, folders.distinct())
             folderAutoComplete.setAdapter(adapter)
         }
     }
@@ -168,16 +174,30 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         }
     }
 
+    private fun showNewFolderDialog() {
+        val editText = EditText(this)
+        AlertDialog.Builder(this)
+            .setTitle("New Folder")
+            .setView(editText)
+            .setPositiveButton("Create") { _, _ ->
+                val newFolderName = editText.text.toString()
+                if (newFolderName.isNotEmpty()) {
+                    folderAutoComplete.setText(newFolderName)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun addTagFromInput() {
         val tagText = tagsEditText.text?.toString()?.trim() ?: return
         if (tagText.isEmpty()) return
 
         val tags = currentScreenshot?.tags?.toMutableList() ?: mutableListOf()
-        
-        tagText.split(",").forEach { tag ->
-            val trimmedTag = tag.trim()
-            if (trimmedTag.isNotEmpty() && !tags.contains(trimmedTag)) {
-                tags.add(trimmedTag)
+
+        tagText.split(",").map { it.trim() }.forEach { tag ->
+            if (tag.isNotEmpty() && !tags.contains(tag)) {
+                tags.add(tag)
             }
         }
 
@@ -187,7 +207,7 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private fun updateTagsDisplay(tags: List<String>) {
         tagsChipGroup.removeAllViews()
-        
+
         tags.forEach { tag ->
             val chip = Chip(this).apply {
                 text = tag
@@ -201,24 +221,54 @@ class ScreenshotDetailActivity : AppCompatActivity() {
     }
 
     private fun saveScreenshot() {
-        val customName = nameEditText.text?.toString()?.trim()
-        val folder = folderAutoComplete.text?.toString() ?: getString(R.string.uncategorized)
-        
-        // Get tags from chips
+        if (currentScreenshot != null) {
+            updateScreenshot()
+        } else {
+            saveNewScreenshot()
+        }
+    }
+
+    private fun getTagsFromUI(): List<String> {
         val tags = mutableListOf<String>()
         for (i in 0 until tagsChipGroup.childCount) {
             val chip = tagsChipGroup.getChildAt(i) as? Chip
             chip?.text?.toString()?.let { tags.add(it) }
         }
+        val pendingTags = tagsEditText.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+        tags.addAll(pendingTags)
+        return tags.distinct()
+    }
+
+    private fun updateScreenshot() {
+        val customName = nameEditText.text?.toString()?.trim()
+        val folder = folderAutoComplete.text?.toString() ?: getString(R.string.uncategorized)
 
         currentScreenshot?.let { screenshot ->
             val updatedScreenshot = screenshot.copy(
                 customName = if (customName.isNullOrEmpty()) null else customName,
                 folderName = folder,
-                tags = tags
+                tags = getTagsFromUI()
             )
 
             viewModel.update(updatedScreenshot)
+            Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
+            finish()
+        }
+    }
+
+    private fun saveNewScreenshot() {
+        val customName = nameEditText.text?.toString()?.trim()
+        val folder = folderAutoComplete.text?.toString() ?: getString(R.string.uncategorized)
+
+        imageUri?.let { uri ->
+            val newScreenshot = Screenshot(
+                uriString = uri.toString(),
+                customName = if (customName.isNullOrEmpty()) null else customName,
+                folderName = folder,
+                tags = getTagsFromUI(),
+                timestamp = System.currentTimeMillis()
+            )
+            viewModel.insert(newScreenshot)
             Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
             finish()
         }
@@ -237,13 +287,13 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private fun deleteScreenshot() {
         currentScreenshot?.let { screenshot ->
-            // Delete file
-            val file = File(screenshot.currentPath)
-            if (file.exists()) {
-                file.delete()
+            try {
+                val uri = Uri.parse(screenshot.uriString)
+                contentResolver.delete(uri, null, null)
+            } catch (e: SecurityException) {
+                Toast.makeText(this, "Could not delete file. Permission denied.", Toast.LENGTH_SHORT).show()
             }
 
-            // Delete from database
             viewModel.delete(screenshot)
             Toast.makeText(this, R.string.screenshot_deleted, Toast.LENGTH_SHORT).show()
             finish()
@@ -252,22 +302,13 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private fun shareScreenshot() {
         currentScreenshot?.let { screenshot ->
-            val file = File(screenshot.currentPath)
-            if (file.exists()) {
-                val uri = FileProvider.getUriForFile(
-                    this,
-                    "${applicationContext.packageName}.fileprovider",
-                    file
-                )
-
-                val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                    type = "image/*"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-
-                startActivity(Intent.createChooser(shareIntent, getString(R.string.share)))
+            val uri = Uri.parse(screenshot.uriString)
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/*"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+            startActivity(Intent.createChooser(shareIntent, "Share Screenshot"))
         }
     }
 

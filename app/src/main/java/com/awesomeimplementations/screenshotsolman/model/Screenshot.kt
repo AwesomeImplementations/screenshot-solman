@@ -10,8 +10,7 @@ import com.awesomeimplementations.screenshotsolman.data.Converters
 data class Screenshot(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
-    val originalPath: String,
-    val currentPath: String,
+    val uriString: String,
     val customName: String? = null,
     val tags: List<String> = emptyList(),
     val folderName: String = "Uncategorized",
@@ -20,5 +19,5 @@ data class Screenshot(
     val width: Int = 0,
     val height: Int = 0
 ) {
-    fun getDisplayName(): String = customName ?: originalPath.substringAfterLast("/")
+    fun getDisplayName(): String = customName ?: uriString.substringAfterLast("/")
 }
