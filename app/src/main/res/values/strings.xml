@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Screenshot Solman</string>
+    <string name="search_hint">Search screenshots…</string>
+    <string name="no_screenshots">No screenshots yet</string>
+    <string name="add_screenshot">Add Screenshot</string>
+    <string name="screenshot_thumbnail">Screenshot thumbnail</string>
+    <string name="screenshot_image">Screenshot image</string>
+    <string name="screenshot_details">Screenshot Details</string>
+    <string name="custom_name">Custom Name</string>
+    <string name="tags_hint">Tags (comma separated)</string>
+    <string name="folder_name">Folder</string>
+    <string name="save">Save</string>
+    <string name="delete">Delete</string>
+    <string name="share">Share</string>
+    <string name="all_screenshots">All Screenshots</string>
+    <string name="uncategorized">Uncategorized</string>
+    <string name="delete_confirmation">Are you sure you want to delete this screenshot?</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
+    <string name="screenshot_saved">Screenshot saved</string>
+    <string name="screenshot_deleted">Screenshot deleted</string>
+    <string name="error_loading_screenshot">Error loading screenshot</string>
+    <string name="permission_required">Storage permission is required</string>
+    <string name="select_screenshot">Select Screenshot</string>
+    <string name="file_size">Size: %s</string>
+    <string name="dimensions">Dimensions: %dx%d</string>
+    <string name="created">Created: %s</string>
+</resources>
