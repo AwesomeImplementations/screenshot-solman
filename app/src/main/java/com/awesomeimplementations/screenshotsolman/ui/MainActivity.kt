@@ -22,21 +22,26 @@ import com.awesomeimplementations.screenshotsolman.R
 import com.awesomeimplementations.screenshotsolman.model.Screenshot
 import com.awesomeimplementations.screenshotsolman.service.ScreenshotMonitorService
 import com.google.android.material.chip.Chip
-import com.google.android.material.chip.ChipGroup
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.tabs.TabLayout
+import androidx.recyclerview.widget.LinearLayoutManager
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var viewModel: ScreenshotViewModel
-    private lateinit var adapter: ScreenshotAdapter
+    private lateinit var screenshotAdapter: ScreenshotAdapter
+    private lateinit var folderAdapter: SimpleListAdapter
+    private lateinit var tagAdapter: SimpleListAdapter
     private lateinit var recyclerView: RecyclerView
     private lateinit var emptyStateTextView: TextView
     private lateinit var searchEditText: TextInputEditText
-    private lateinit var folderChipGroup: ChipGroup
-    private lateinit var tagChipGroup: ChipGroup
+    private lateinit var tabLayout: TabLayout
+    private lateinit var activeFilterChip: Chip
     private lateinit var fab: FloatingActionButton
+    
+    private var isNavigatingFromSelection = false
 
     private val requestPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -68,10 +73,9 @@ class MainActivity : AppCompatActivity() {
         viewModel = ViewModelProvider(this).get(ScreenshotViewModel::class.java)
 
         initializeViews()
-        setupRecyclerView()
+        setupAdapters()
         setupSearch()
-        setupFolderFilter()
-        setupTagFilter()
+        setupTabs()
         observeData()
         checkPermissions()
 
@@ -137,21 +141,80 @@ class MainActivity : AppCompatActivity() {
         recyclerView = findViewById(R.id.screenshotRecyclerView)
         emptyStateTextView = findViewById(R.id.emptyStateTextView)
         searchEditText = findViewById(R.id.searchEditText)
-        folderChipGroup = findViewById(R.id.folderChipGroup)
-        tagChipGroup = findViewById(R.id.tagChipGroup)
+        tabLayout = findViewById(R.id.tabLayout)
+        activeFilterChip = findViewById(R.id.activeFilterChip)
         fab = findViewById(R.id.fab)
+        
+        activeFilterChip.setOnCloseIconClickListener {
+            viewModel.setFolder(null)
+            viewModel.setTag(null)
+        }
     }
 
-    private fun setupRecyclerView() {
-        adapter = ScreenshotAdapter { screenshot ->
+    private fun setupAdapters() {
+        screenshotAdapter = ScreenshotAdapter { screenshot ->
             val intent = Intent(this, ScreenshotDetailActivity::class.java).apply {
                 putExtra("screenshot_id", screenshot.id)
             }
             startActivity(intent)
         }
 
+        folderAdapter = SimpleListAdapter(R.drawable.ic_folder) { folder ->
+            isNavigatingFromSelection = true
+            viewModel.setFolder(folder)
+            tabLayout.getTabAt(0)?.select()
+        }
+
+        tagAdapter = SimpleListAdapter(R.drawable.ic_tag) { tag ->
+            isNavigatingFromSelection = true
+            viewModel.setTag(tag)
+            tabLayout.getTabAt(0)?.select()
+        }
+
+        // Default to screenshots
         recyclerView.layoutManager = GridLayoutManager(this, 2)
-        recyclerView.adapter = adapter
+        recyclerView.adapter = screenshotAdapter
+    }
+
+    private fun setupTabs() {
+        tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab?) {
+                when (tab?.position) {
+                    0 -> { // All
+                        recyclerView.layoutManager = GridLayoutManager(this@MainActivity, 2)
+                        recyclerView.adapter = screenshotAdapter
+                        
+                        if (!isNavigatingFromSelection) {
+                            viewModel.setFolder(null)
+                            viewModel.setTag(null)
+                        }
+                        isNavigatingFromSelection = false
+                        
+                        emptyStateTextView.text = getString(R.string.no_screenshots)
+                    }
+                    1 -> { // Folders
+                        recyclerView.layoutManager = LinearLayoutManager(this@MainActivity)
+                        recyclerView.adapter = folderAdapter
+                        emptyStateTextView.text = "No folders found"
+                        updateEmptyState(folderAdapter.itemCount == 0)
+                    }
+                    2 -> { // Tags
+                        recyclerView.layoutManager = LinearLayoutManager(this@MainActivity)
+                        recyclerView.adapter = tagAdapter
+                        emptyStateTextView.text = "No tags found"
+                        updateEmptyState(tagAdapter.itemCount == 0)
+                    }
+                }
+            }
+
+            override fun onTabUnselected(tab: TabLayout.Tab?) {}
+            override fun onTabReselected(tab: TabLayout.Tab?) {
+                 if (tab?.position == 0) {
+                     viewModel.setFolder(null)
+                     viewModel.setTag(null)
+                 }
+            }
+        })
     }
 
     private fun setupSearch() {
@@ -165,62 +228,43 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun setupFolderFilter() {
-        val allChip = Chip(this).apply {
-            text = getString(R.string.all_screenshots)
-            isCheckable = true
-            isChecked = true
-            setOnClickListener {
-                viewModel.setFolder(null)
-            }
-        }
-        folderChipGroup.addView(allChip)
-
-        viewModel.allFolders.observe(this) { folders ->
-            // Remove all chips except "All"
-            while (folderChipGroup.childCount > 1) {
-                folderChipGroup.removeViewAt(1)
-            }
-
-            folders.forEach { folder ->
-                val chip = Chip(this).apply {
-                    text = folder
-                    isCheckable = true
-                    setOnClickListener {
-                        viewModel.setFolder(folder)
-                    }
-                }
-                folderChipGroup.addView(chip)
-            }
-        }
-    }
-
-    private fun setupTagFilter() {
-        viewModel.allTags.observe(this) { tags ->
-            tagChipGroup.removeAllViews()
-            tags.forEach { tag ->
-                val chip = Chip(this).apply {
-                    text = tag
-                    isCheckable = true
-                    setOnClickListener {
-                        viewModel.setTag(tag)
-                    }
-                }
-                tagChipGroup.addView(chip)
-            }
-        }
-    }
-
     private fun observeData() {
         viewModel.screenshots.observe(this) { screenshots ->
-            updateScreenshots(screenshots)
+            screenshotAdapter.submitList(screenshots)
+            if (tabLayout.selectedTabPosition == 0) {
+                updateEmptyState(screenshots.isEmpty())
+            }
+        }
+        
+        viewModel.filterParams.observe(this) { params ->
+            if (!params.folder.isNullOrEmpty()) {
+                activeFilterChip.text = "Folder: ${params.folder}"
+                activeFilterChip.visibility = View.VISIBLE
+            } else if (!params.tag.isNullOrEmpty()) {
+                activeFilterChip.text = "Tag: ${params.tag}"
+                activeFilterChip.visibility = View.VISIBLE
+            } else {
+                activeFilterChip.visibility = View.GONE
+            }
+        }
+
+        viewModel.allFolders.observe(this) { folders ->
+            folderAdapter.submitList(folders)
+            if (tabLayout.selectedTabPosition == 1) {
+                updateEmptyState(folders.isEmpty())
+            }
+        }
+
+        viewModel.allTags.observe(this) { tags ->
+            tagAdapter.submitList(tags)
+            if (tabLayout.selectedTabPosition == 2) {
+                updateEmptyState(tags.isEmpty())
+            }
         }
     }
 
-    private fun updateScreenshots(screenshots: List<Screenshot>) {
-        adapter.submitList(screenshots)
-        
-        if (screenshots.isEmpty()) {
+    private fun updateEmptyState(isEmpty: Boolean) {
+        if (isEmpty) {
             emptyStateTextView.visibility = View.VISIBLE
             recyclerView.visibility = View.GONE
         } else {

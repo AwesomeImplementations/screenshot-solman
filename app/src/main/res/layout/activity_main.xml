@@ -44,40 +44,40 @@
 
         </com.google.android.material.textfield.TextInputLayout>
 
-        <HorizontalScrollView
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/tabLayout"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:scrollbars="none"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="8dp"
-            android:clipToPadding="false">
+            android:background="?android:attr/colorBackground"
+            app:tabMode="fixed"
+            app:tabGravity="fill">
 
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/folderChipGroup"
+            <com.google.android.material.tabs.TabItem
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                app:singleSelection="true"
-                app:chipSpacingHorizontal="8dp" />
-        </HorizontalScrollView>
+                android:text="All" />
 
-        <HorizontalScrollView
-            android:layout_width="match_parent"
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Folders" />
+
+            <com.google.android.material.tabs.TabItem
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Tags" />
+
+        </com.google.android.material.tabs.TabLayout>
+
+        <com.google.android.material.chip.Chip
+            android:id="@+id/activeFilterChip"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:scrollbars="none"
-            android:paddingHorizontal="16dp"
-            android:paddingBottom="8dp"
-            android:clipToPadding="false">
-
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/tagChipGroup"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:padding="8dp"
-                app:singleSelection="true"
-                app:chipSpacingHorizontal="8dp" />
-                
-        </HorizontalScrollView>
+            android:layout_gravity="center_horizontal"
+            android:layout_marginVertical="4dp"
+            android:visibility="gone"
+            app:closeIconVisible="true"
+            style="@style/Widget.Material3.Chip.Input" />
 
     </com.google.android.material.appbar.AppBarLayout>
 
