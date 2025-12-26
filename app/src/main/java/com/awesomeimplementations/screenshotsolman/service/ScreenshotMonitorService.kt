@@ -185,6 +185,7 @@ class ScreenshotMonitorService : Service() {
     private fun showScreenshotNotification(screenshotId: Long, fileName: String) {
         val intent = Intent(this, ScreenshotDetailActivity::class.java).apply {
             putExtra("screenshot_id", screenshotId)
+            putExtra("is_new_capture", true)
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
 
