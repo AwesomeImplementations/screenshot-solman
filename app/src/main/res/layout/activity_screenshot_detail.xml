@@ -101,6 +101,15 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnEditImage"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="Edit Image (Crop/Draw)"
+                        app:icon="@android:drawable/ic_menu_edit"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_marginBottom="8dp"/>
+
                     <com.google.android.material.textfield.TextInputLayout
                         android:id="@+id/nameLayout"
                         android:layout_width="match_parent"

@@ -30,6 +30,14 @@ import java.util.*
 
 import android.widget.Filter
 
+import android.app.Activity
+import android.app.RecoverableSecurityException
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
+
 class ScreenshotDetailActivity : AppCompatActivity() {
 
     private lateinit var viewModel: ScreenshotViewModel
@@ -51,6 +59,7 @@ class ScreenshotDetailActivity : AppCompatActivity() {
     private lateinit var folderAutoComplete: AutoCompleteTextView
     private lateinit var newFolderButton: MaterialButton
     private lateinit var saveButton: MaterialButton
+    private lateinit var btnEditImage: MaterialButton
     
     // Bottom Bar
     private lateinit var btnInfo: View
@@ -62,6 +71,22 @@ class ScreenshotDetailActivity : AppCompatActivity() {
     private var screenshotId: Long = -1
     private var imageUri: Uri? = null
     private var isEditMode = false
+
+    private val editImageLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val savedUri = result.data?.getParcelableExtra<Uri>("saved_image_uri")
+            if (savedUri != null) {
+                imageUri = savedUri
+                Glide.with(this).load(imageUri).into(screenshotImageView)
+            }
+        }
+    }
+    
+    private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            deleteScreenshot() // Retry deletion
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,6 +138,7 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         folderAutoComplete = findViewById(R.id.folderAutoComplete)
         newFolderButton = findViewById(R.id.newFolderButton)
         saveButton = findViewById(R.id.saveButton)
+        btnEditImage = findViewById(R.id.btnEditImage)
         
         // Bottom Bar
         btnInfo = findViewById(R.id.btnInfo)
@@ -193,6 +219,13 @@ class ScreenshotDetailActivity : AppCompatActivity() {
     private fun setupButtons() {
         saveButton.setOnClickListener { saveScreenshot() }
         newFolderButton.setOnClickListener { showNewFolderDialog() }
+        btnEditImage.setOnClickListener { 
+            imageUri?.let { uri ->
+                val intent = Intent(this, ImageEditorActivity::class.java)
+                intent.putExtra("image_uri", uri)
+                editImageLauncher.launch(intent)
+            }
+        }
         
         btnInfo.setOnClickListener { toggleInfo() }
         btnEdit.setOnClickListener { setEditMode(true) }
@@ -384,7 +417,21 @@ class ScreenshotDetailActivity : AppCompatActivity() {
         val folder = folderAutoComplete.text.toString().trim()
 
         currentScreenshot?.let { screenshot ->
+            // If imageUri is different and points to a file (cache), save it to Gallery
+            var finalUriString = screenshot.uriString
+            if (imageUri != null && imageUri.toString() != screenshot.uriString) {
+                val savedUri = saveImageToGallery(imageUri!!)
+                if (savedUri != null) {
+                    finalUriString = savedUri.toString()
+                    // Optional: Delete the old original?
+                    // For now, we keep the old one or let the user delete it.
+                    // But the user said "manage all screenshots", so maybe we should replace it?
+                    // Replacing is hard. Let's just point to the new one.
+                }
+            }
+
             val updatedScreenshot = screenshot.copy(
+                uriString = finalUriString,
                 customName = if (customName.isEmpty()) null else customName,
                 folderName = folder,
                 tags = getTagsFromUI()
@@ -395,6 +442,39 @@ class ScreenshotDetailActivity : AppCompatActivity() {
             setEditMode(false)
             Toast.makeText(this, R.string.screenshot_saved, Toast.LENGTH_SHORT).show()
         }
+    }
+    
+    private fun saveImageToGallery(sourceUri: Uri): Uri? {
+        if (sourceUri.scheme == "content") return sourceUri // Already in content provider (maybe)
+        
+        // If it's a file URI (from cache), copy it to MediaStore
+        val contentValues = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, "Edited_${System.currentTimeMillis()}.jpg")
+            put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Screenshots")
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        
+        val resolver = contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, contentValues)
+        
+        uri?.let { destUri ->
+            try {
+                resolver.openOutputStream(destUri)?.use { out ->
+                    resolver.openInputStream(sourceUri)?.use { input ->
+                        input.copyTo(out)
+                    }
+                }
+                contentValues.clear()
+                contentValues.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(destUri, contentValues, null, null)
+                return destUri
+            } catch (e: Exception) {
+                e.printStackTrace()
+                resolver.delete(destUri, null, null)
+            }
+        }
+        return null
     }
 
     private fun saveNewScreenshot() {
@@ -426,16 +506,38 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private fun deleteScreenshot() {
         currentScreenshot?.let { screenshot ->
+            val uri = Uri.parse(screenshot.uriString)
             try {
-                val uri = Uri.parse(screenshot.uriString)
-                contentResolver.delete(uri, null, null)
+                val rowsDeleted = contentResolver.delete(uri, null, null)
+                if (rowsDeleted > 0) {
+                    viewModel.delete(screenshot)
+                    Toast.makeText(this, R.string.screenshot_deleted, Toast.LENGTH_SHORT).show()
+                    finish()
+                } else {
+                    // Maybe it was already deleted or we don't have permission
+                    // Check if file exists?
+                    // If rowsDeleted == 0, it might mean the file is gone.
+                    // We should still delete from DB.
+                    viewModel.delete(screenshot)
+                    Toast.makeText(this, R.string.screenshot_deleted, Toast.LENGTH_SHORT).show()
+                    finish()
+                }
             } catch (e: SecurityException) {
-                Toast.makeText(this, "Could not delete file. Permission denied.", Toast.LENGTH_SHORT).show()
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val recoverableSecurityException = e as? RecoverableSecurityException
+                    if (recoverableSecurityException != null) {
+                        val intentSender = recoverableSecurityException.userAction.actionIntent.intentSender
+                        val intentSenderRequest = IntentSenderRequest.Builder(intentSender).build()
+                        deleteLauncher.launch(intentSenderRequest)
+                    } else {
+                        Toast.makeText(this, "Permission denied to delete file.", Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    Toast.makeText(this, "Permission denied to delete file.", Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                Toast.makeText(this, "Error deleting file: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-
-            viewModel.delete(screenshot)
-            Toast.makeText(this, R.string.screenshot_deleted, Toast.LENGTH_SHORT).show()
-            finish()
         }
     }
 

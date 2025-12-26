@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <item
+        android:id="@+id/action_sort"
+        android:icon="@android:drawable/ic_menu_sort_by_size"
+        android:title="Sort"
+        app:showAsAction="ifRoom">
+        <menu>
+            <item
+                android:id="@+id/action_sort_newest"
+                android:title="Newest First" />
+            <item
+                android:id="@+id/action_sort_oldest"
+                android:title="Oldest First" />
+        </menu>
+    </item>
+    <item
+        android:id="@+id/action_filter_date"
+        android:icon="@android:drawable/ic_menu_my_calendar"
+        android:title="Filter by Date"
+        app:showAsAction="ifRoom" />
+</menu>

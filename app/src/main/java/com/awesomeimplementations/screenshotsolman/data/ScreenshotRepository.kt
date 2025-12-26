@@ -6,6 +6,7 @@ import com.awesomeimplementations.screenshotsolman.model.Screenshot
 class ScreenshotRepository(private val screenshotDao: ScreenshotDao) {
     
     val allScreenshots: LiveData<List<Screenshot>> = screenshotDao.getAllScreenshots()
+    val allScreenshotsAsc: LiveData<List<Screenshot>> = screenshotDao.getAllScreenshotsAsc()
     val allFolders: LiveData<List<String>> = screenshotDao.getAllFolders()
     val allTags: LiveData<List<String>> = screenshotDao.getAllTags()
 
@@ -39,5 +40,13 @@ class ScreenshotRepository(private val screenshotDao: ScreenshotDao) {
 
     fun searchScreenshots(query: String): LiveData<List<Screenshot>> {
         return screenshotDao.searchScreenshots(query)
+    }
+
+    fun getScreenshotsByDateRange(startTime: Long, endTime: Long): LiveData<List<Screenshot>> {
+        return screenshotDao.getScreenshotsByDateRange(startTime, endTime)
+    }
+
+    suspend fun getAllUriStrings(): List<String> {
+        return screenshotDao.getAllUriStrings()
     }
 }

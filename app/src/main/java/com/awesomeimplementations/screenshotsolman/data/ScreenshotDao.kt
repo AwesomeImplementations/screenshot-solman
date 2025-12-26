@@ -21,6 +21,12 @@ interface ScreenshotDao {
     @Query("SELECT * FROM screenshots ORDER BY timestamp DESC")
     fun getAllScreenshots(): LiveData<List<Screenshot>>
 
+    @Query("SELECT * FROM screenshots ORDER BY timestamp ASC")
+    fun getAllScreenshotsAsc(): LiveData<List<Screenshot>>
+
+    @Query("SELECT * FROM screenshots WHERE timestamp BETWEEN :startTime AND :endTime ORDER BY timestamp DESC")
+    fun getScreenshotsByDateRange(startTime: Long, endTime: Long): LiveData<List<Screenshot>>
+
     @Query("SELECT * FROM screenshots WHERE id = :id")
     suspend fun getScreenshotById(id: Long): Screenshot?
 
@@ -38,4 +44,10 @@ interface ScreenshotDao {
 
     @Query("SELECT tags FROM screenshots")
     fun getAllTags(): LiveData<List<String>>
+
+    @Query("SELECT * FROM screenshots")
+    suspend fun getAllScreenshotsSync(): List<Screenshot>
+    
+    @Query("SELECT uriString FROM screenshots")
+    suspend fun getAllUriStrings(): List<String>
 }

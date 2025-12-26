@@ -7,6 +7,8 @@ import android.os.Build
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
@@ -21,6 +23,7 @@ import com.awesomeimplementations.screenshotsolman.model.Screenshot
 import com.awesomeimplementations.screenshotsolman.service.ScreenshotMonitorService
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
+import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.textfield.TextInputEditText
 
@@ -77,7 +80,47 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main_menu, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        return when (item.itemId) {
+            R.id.action_sort_newest -> {
+                viewModel.setSortOrder(SortOrder.DATE_DESC)
+                true
+            }
+            R.id.action_sort_oldest -> {
+                viewModel.setSortOrder(SortOrder.DATE_ASC)
+                true
+            }
+            R.id.action_filter_date -> {
+                showDatePicker()
+                true
+            }
+            else -> super.onOptionsItemSelected(item)
+        }
+    }
+
+    private fun showDatePicker() {
+        val datePicker = MaterialDatePicker.Builder.dateRangePicker()
+            .setTitleText("Select dates")
+            .build()
+
+        datePicker.addOnPositiveButtonClickListener { selection ->
+            val start = selection.first
+            val end = selection.second
+            viewModel.setDateRange(start, end)
+        }
+        
+        datePicker.show(supportFragmentManager, "DATE_PICKER")
+    }
+
     private fun initializeViews() {
+        val toolbar = findViewById<androidx.appcompat.widget.Toolbar>(R.id.toolbar)
+        setSupportActionBar(toolbar)
+
         recyclerView = findViewById(R.id.screenshotRecyclerView)
         emptyStateTextView = findViewById(R.id.emptyStateTextView)
         searchEditText = findViewById(R.id.searchEditText)
@@ -103,14 +146,8 @@ class MainActivity : AppCompatActivity() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
             override fun afterTextChanged(s: Editable?) {
-                val query = s?.toString() ?: ""
-                if (query.isEmpty()) {
-                    observeAllScreenshots()
-                } else {
-                    viewModel.searchScreenshots(query).observe(this@MainActivity) { screenshots ->
-                        updateScreenshots(screenshots)
-                    }
-                }
+                val query = s?.toString()
+                viewModel.setSearchQuery(if (query.isNullOrEmpty()) null else query)
             }
         })
     }
@@ -121,8 +158,7 @@ class MainActivity : AppCompatActivity() {
             isCheckable = true
             isChecked = true
             setOnClickListener {
-                viewModel.selectFolder(null)
-                observeAllScreenshots()
+                viewModel.setFolder(null)
             }
         }
         folderChipGroup.addView(allChip)
@@ -138,10 +174,7 @@ class MainActivity : AppCompatActivity() {
                     text = folder
                     isCheckable = true
                     setOnClickListener {
-                        viewModel.selectFolder(folder)
-                        viewModel.getScreenshotsByFolder(folder).observe(this@MainActivity) { screenshots ->
-                            updateScreenshots(screenshots)
-                        }
+                        viewModel.setFolder(folder)
                     }
                 }
                 folderChipGroup.addView(chip)
@@ -157,9 +190,7 @@ class MainActivity : AppCompatActivity() {
                     text = tag
                     isCheckable = true
                     setOnClickListener {
-                        viewModel.getScreenshotsByTag(tag).observe(this@MainActivity) { screenshots ->
-                            updateScreenshots(screenshots)
-                        }
+                        viewModel.setTag(tag)
                     }
                 }
                 tagChipGroup.addView(chip)
@@ -168,11 +199,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun observeData() {
-        observeAllScreenshots()
-    }
-
-    private fun observeAllScreenshots() {
-        viewModel.allScreenshots.observe(this) { screenshots ->
+        viewModel.screenshots.observe(this) { screenshots ->
             updateScreenshots(screenshots)
         }
     }
