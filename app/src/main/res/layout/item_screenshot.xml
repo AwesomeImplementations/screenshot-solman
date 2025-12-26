@@ -3,9 +3,11 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_margin="4dp"
-    app:cardCornerRadius="8dp"
-    app:cardElevation="4dp">
+    android:layout_margin="8dp"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="2dp"
+    app:strokeWidth="0dp"
+    app:cardBackgroundColor="@color/md_theme_light_surface">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -15,7 +17,7 @@
         <ImageView
             android:id="@+id/screenshotImageView"
             android:layout_width="match_parent"
-            android:layout_height="200dp"
+            android:layout_height="180dp"
             android:scaleType="centerCrop"
             android:contentDescription="@string/screenshot_thumbnail" />
 
@@ -23,7 +25,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="12dp">
+            android:padding="16dp">
 
             <TextView
                 android:id="@+id/screenshotNameTextView"
@@ -31,6 +33,7 @@
                 android:layout_height="wrap_content"
                 android:textSize="16sp"
                 android:textStyle="bold"
+                android:textColor="@color/md_theme_light_onSurface"
                 android:maxLines="1"
                 android:ellipsize="end" />
 
@@ -38,26 +41,17 @@
                 android:id="@+id/screenshotFolderTextView"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:textSize="12sp"
-                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="14sp"
+                android:textColor="@color/md_theme_light_onSurfaceVariant"
                 android:layout_marginTop="4dp" />
 
             <com.google.android.material.chip.ChipGroup
                 android:id="@+id/tagsChipGroup"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp" />
-
-            <TextView
-                android:id="@+id/screenshotDateTextView"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:textSize="12sp"
-                android:textColor="?android:attr/textColorSecondary"
-                android:layout_marginTop="4dp" />
+                android:layout_marginTop="12dp" />
 
         </LinearLayout>
-
     </LinearLayout>
 
 </com.google.android.material.card.MaterialCardView>

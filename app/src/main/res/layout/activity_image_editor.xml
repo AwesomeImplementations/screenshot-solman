@@ -72,7 +72,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:padding="12dp"
-            android:src="@android:drawable/ic_menu_crop"
+            android:src="@drawable/ic_crop"
             app:tint="@android:color/white"
             android:contentDescription="Crop" />
 
@@ -82,7 +82,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:padding="12dp"
-            android:src="@android:drawable/ic_menu_edit"
+            android:src="@drawable/ic_brush"
             app:tint="@android:color/white"
             android:contentDescription="Brush" />
 
@@ -92,7 +92,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:padding="12dp"
-            android:src="@android:drawable/ic_menu_sort_alphabetically"
+            android:src="@drawable/ic_text_fields"
             app:tint="@android:color/white"
             android:contentDescription="Text" />
 
@@ -102,7 +102,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:padding="12dp"
-            android:src="@android:drawable/ic_menu_revert"
+            android:src="@drawable/ic_undo"
             app:tint="@android:color/white"
             android:contentDescription="Undo" />
 
@@ -112,7 +112,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:padding="12dp"
-            android:src="@android:drawable/ic_menu_save"
+            android:src="@drawable/ic_save"
             app:tint="@android:color/holo_green_light"
             android:contentDescription="Save" />
 

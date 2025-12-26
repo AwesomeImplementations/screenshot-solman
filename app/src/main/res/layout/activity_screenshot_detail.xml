@@ -6,14 +6,17 @@
 
     <com.google.android.material.appbar.AppBarLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content">
+        android:layout_height="wrap_content"
+        android:background="?android:attr/colorBackground"
+        app:elevation="0dp">
 
         <com.google.android.material.appbar.MaterialToolbar
             android:id="@+id/toolbar"
             android:layout_width="match_parent"
             android:layout_height="?attr/actionBarSize"
-            android:background="?attr/colorPrimary"
-            android:theme="@style/ThemeOverlay.MaterialComponents.Dark.ActionBar"
+            android:background="?attr/colorPrimaryContainer"
+            app:titleTextColor="?attr/colorOnPrimaryContainer"
+            app:navigationIconTint="?attr/colorOnPrimaryContainer"
             app:navigationIcon="?attr/homeAsUpIndicator"
             app:title="@string/screenshot_details" />
 
@@ -41,13 +44,15 @@
             android:id="@+id/metadataContainer"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="?android:attr/colorBackground"
+            android:background="?attr/colorSurface"
             android:elevation="8dp"
             android:visibility="gone"
-            android:padding="16dp"
+            android:padding="24dp"
             app:layout_constraintBottom_toTopOf="@+id/bottomBar"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintVertical_bias="1.0"
             app:layout_constrainedHeight="true"
             app:layout_constraintHeight_max="400dp">
 
@@ -55,6 +60,13 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/details"
+                    android:textAppearance="?attr/textAppearanceHeadlineSmall"
+                    android:layout_marginBottom="16dp"/>
 
                 <!-- View Mode Layout -->
                 <LinearLayout
@@ -106,8 +118,8 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="Edit Image (Crop/Draw)"
-                        app:icon="@android:drawable/ic_menu_edit"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        app:icon="@drawable/ic_edit"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_marginBottom="8dp"/>
 
                     <com.google.android.material.textfield.TextInputLayout
@@ -115,7 +127,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:hint="@string/custom_name"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox">
 
                         <com.google.android.material.textfield.TextInputEditText
                             android:id="@+id/nameEditText"
@@ -132,7 +144,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
                         android:hint="@string/tags_hint"
-                        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                        style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
 
                         <AutoCompleteTextView
                             android:id="@+id/tagsEditText"
@@ -160,7 +172,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:hint="@string/folder_name"
-                            style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox.ExposedDropdownMenu">
 
                             <AutoCompleteTextView
                                 android:id="@+id/folderAutoComplete"
@@ -175,8 +187,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/new_folder"
-                            app:icon="@android:drawable/ic_input_add"
-                            style="@style/Widget.MaterialComponents.Button.TextButton"
+                            app:icon="@drawable/ic_add"
+                            style="@style/Widget.Material3.Button.TextButton"
                             android:layout_marginStart="8dp"/>
 
                     </LinearLayout>
@@ -212,7 +224,8 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_menu_info_details"
+                android:src="@drawable/ic_info"
+                app:tint="?attr/colorOnSurfaceVariant"
                 android:contentDescription="@string/screenshot_details" />
 
             <ImageButton
@@ -221,7 +234,8 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_menu_edit"
+                android:src="@drawable/ic_edit"
+                app:tint="?attr/colorOnSurfaceVariant"
                 android:contentDescription="@string/edit" />
 
             <ImageButton
@@ -230,7 +244,8 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_menu_share"
+                android:src="@drawable/ic_share"
+                app:tint="?attr/colorOnSurfaceVariant"
                 android:contentDescription="@string/share" />
 
             <ImageButton
@@ -239,7 +254,8 @@
                 android:layout_height="48dp"
                 android:layout_weight="1"
                 android:background="?attr/selectableItemBackgroundBorderless"
-                android:src="@android:drawable/ic_menu_delete"
+                android:src="@drawable/ic_delete"
+                app:tint="?attr/colorOnSurfaceVariant"
                 android:contentDescription="@string/delete" />
 
         </LinearLayout>

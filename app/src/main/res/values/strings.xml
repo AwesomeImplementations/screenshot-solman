@@ -28,4 +28,5 @@
     <string name="file_size">Size: %s</string>
     <string name="dimensions">Dimensions: %dx%d</string>
     <string name="created">Created: %s</string>
+    <string name="details">Details</string>
 </resources>
