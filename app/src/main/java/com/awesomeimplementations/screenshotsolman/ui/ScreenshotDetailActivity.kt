@@ -74,7 +74,12 @@ class ScreenshotDetailActivity : AppCompatActivity() {
 
     private val editImageLauncher = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == android.app.Activity.RESULT_OK) {
-            val savedUri = result.data?.getParcelableExtra<Uri>("saved_image_uri")
+            val savedUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                result.data?.getParcelableExtra("saved_image_uri", Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                result.data?.getParcelableExtra("saved_image_uri")
+            }
             if (savedUri != null) {
                 imageUri = savedUri
                 Glide.with(this).load(imageUri).into(screenshotImageView)
@@ -104,7 +109,12 @@ class ScreenshotDetailActivity : AppCompatActivity() {
             setEditMode(isNewCapture)
             loadScreenshot()
         } else {
-            imageUri = intent.getParcelableExtra("image_uri")
+            imageUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                intent.getParcelableExtra("image_uri", Uri::class.java)
+            } else {
+                @Suppress("DEPRECATION")
+                intent.getParcelableExtra("image_uri")
+            }
             if (imageUri != null) {
                 handleNewImage(imageUri!!)
                 setEditMode(true)

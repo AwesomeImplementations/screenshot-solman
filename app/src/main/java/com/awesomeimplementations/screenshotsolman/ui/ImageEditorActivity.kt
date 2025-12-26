@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.MotionEvent
 import android.view.View
@@ -21,6 +22,8 @@ import ja.burhanrashid52.photoeditor.OnPhotoEditorListener
 import ja.burhanrashid52.photoeditor.PhotoEditor
 import ja.burhanrashid52.photoeditor.PhotoEditorView
 import ja.burhanrashid52.photoeditor.ViewType
+import ja.burhanrashid52.photoeditor.shape.ShapeBuilder
+import ja.burhanrashid52.photoeditor.shape.ShapeType
 import java.io.File
 
 class ImageEditorActivity : AppCompatActivity(), OnPhotoEditorListener {
@@ -52,7 +55,13 @@ class ImageEditorActivity : AppCompatActivity(), OnPhotoEditorListener {
 
         initViews()
         
-        sourceUri = intent.getParcelableExtra("image_uri")
+        sourceUri = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra("image_uri", Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra("image_uri")
+        }
+
         if (sourceUri == null) {
             Toast.makeText(this, "No image provided", Toast.LENGTH_SHORT).show()
             finish()
@@ -85,14 +94,19 @@ class ImageEditorActivity : AppCompatActivity(), OnPhotoEditorListener {
             .build()
             
         photoEditor.setOnPhotoEditorListener(this)
-        photoEditor.brushSize = 20f
-        photoEditor.brushColor = Color.RED
+        photoEditor.setShape(ShapeBuilder()
+            .withShapeType(ShapeType.Brush)
+            .withShapeSize(20f)
+            .withShapeColor(Color.RED))
     }
     
     private fun setupColorPicker() {
         colorRecyclerView.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         colorRecyclerView.adapter = ColorPickerAdapter(colors) { color ->
-            photoEditor.brushColor = color
+            photoEditor.setShape(ShapeBuilder()
+                .withShapeType(ShapeType.Brush)
+                .withShapeSize(brushSizeSeekBar.progress.toFloat())
+                .withShapeColor(color))
         }
     }
 
@@ -113,7 +127,9 @@ class ImageEditorActivity : AppCompatActivity(), OnPhotoEditorListener {
         
         brushSizeSeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                photoEditor.brushSize = progress.toFloat()
+                photoEditor.setShape(ShapeBuilder()
+                    .withShapeType(ShapeType.Brush)
+                    .withShapeSize(progress.toFloat()))
             }
             override fun onStartTrackingTouch(seekBar: SeekBar?) {}
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
