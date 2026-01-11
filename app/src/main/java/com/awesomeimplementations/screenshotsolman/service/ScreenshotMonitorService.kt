@@ -116,16 +116,22 @@ class ScreenshotMonitorService : Service() {
             contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     val displayName = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME))
-                    val relativePath = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH))
-                    if (displayName.contains("screenshot", ignoreCase = true) || relativePath.contains("Screenshots", ignoreCase = true)) {
-                        handleNewScreenshot(uri)
+                    val relativePath = cursor.getString(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.RELATIVE_PATH)) ?: ""
+                    
+                    val interestingPaths = listOf("Screenshots", "Facebook", "Twitter", "X", "WhatsApp", "LinkedIn", "Instagram", "Reddit")
+                    val isInteresting = interestingPaths.any { 
+                        relativePath.contains(it, ignoreCase = true) 
+                    } || displayName.contains("screenshot", ignoreCase = true)
+
+                    if (isInteresting) {
+                        handleNewScreenshot(uri, relativePath)
                     }
                 }
             }
         }
     }
 
-    private fun handleNewScreenshot(uri: Uri) {
+    private fun handleNewScreenshot(uri: Uri, relativePath: String) {
         serviceScope.launch {
             try {
                 var width = 0
@@ -163,17 +169,20 @@ class ScreenshotMonitorService : Service() {
                         val timestamp = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_ADDED)) * 1000
                         val contentUri = ContentUris.withAppendedId(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, id)
 
+                        val cleanFolderName = extractFolderName(relativePath)
+
                         val screenshot = Screenshot(
                             uriString = contentUri.toString(),
                             fileSize = size,
                             width = width,
                             height = height,
                             timestamp = timestamp,
-                            customName = displayName
+                            customName = displayName,
+                            folderName = cleanFolderName
                         )
 
                         val dbId = database.screenshotDao().insert(screenshot)
-                        showScreenshotNotification(dbId, displayName)
+                        showScreenshotNotification(dbId, cleanFolderName, displayName)
                     }
                 }
             } catch (e: Exception) {
@@ -182,7 +191,12 @@ class ScreenshotMonitorService : Service() {
         }
     }
 
-    private fun showScreenshotNotification(screenshotId: Long, fileName: String) {
+    private fun extractFolderName(path: String): String {
+        val parts = path.split("/").filter { it.isNotEmpty() }
+        return if (parts.isNotEmpty()) parts.last() else "Uncategorized"
+    }
+
+    private fun showScreenshotNotification(screenshotId: Long, source: String, fileName: String) {
         val intent = Intent(this, ScreenshotDetailActivity::class.java).apply {
             putExtra("screenshot_id", screenshotId)
             putExtra("is_new_capture", true)
@@ -196,8 +210,10 @@ class ScreenshotMonitorService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val title = if (source.equals("Screenshots", ignoreCase = true)) "New Screenshot Captured" else "New Image from $source"
+
         val notification = NotificationCompat.Builder(this, ACTION_CHANNEL_ID)
-            .setContentTitle("New Screenshot Captured")
+            .setContentTitle(title)
             .setContentText("Tap to organize: $fileName")
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentIntent(pendingIntent)
